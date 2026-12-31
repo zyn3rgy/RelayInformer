@@ -205,7 +205,9 @@ class MssqlInformer:
             ValueError: If user format is invalid
         """
         if '/' not in user:
-            raise ValueError("User must include domain in format 'domain/username'")
+            if not user:
+                raise ValueError("Username must be non-empty")
+            return '', user
         
         domain, username = user.split('/', 1)
         if not domain or not username:

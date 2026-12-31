@@ -10,6 +10,7 @@ from relayinformer.informers.HttpInformer import HttpInformer
 app = typer.Typer()
 COMMAND_NAME = "http"
 HELP = "Check HTTP/HTTPS servers for EPA settings"
+RUNTIME_PANEL = "Runtime"
 
 
 @app.callback(invoke_without_command=True)
@@ -20,6 +21,7 @@ def main(
         user:       str = typer.Option(..., "--user", help="Username in format [domain/]username or domain\\username"),
         password:   str = typer.Option(None, "--password", "-p", help="Password for authentication"),
         hashes:     str = typer.Option(None, "--hashes", help="NTLM hashes in format LMHASH:NTHASH"),
+        timeout:    int = typer.Option(10, '--timeout', help='The timeout for the HTTP client connection', rich_help_panel=RUNTIME_PANEL),
         
 
 
@@ -69,11 +71,16 @@ def main(
 
     
     try:
-        with HttpInformer(url, user) as informer:
+        with HttpInformer(url, user, timeout) as informer:
 
             # Prompt for password if neither password nor hashes provided
             if password is None and hashes is None:
                 password = getpass("Password:")
+
+            def check_status_code(code: str) -> None:
+                if code not in ("200", "401"):
+                    logger.error(f"Step returned {code} instead of 200 or 401. Cannot determine EPA status. Run with -v for details.")
+                    raise typer.Exit(1)
 
             def to_status_code(result: str) -> str:
                 if result == "success":
@@ -112,6 +119,7 @@ def main(
                         strip_target_name=False,
                 )
                 code = to_status_code(result)
+                check_status_code(code)
                 if code == "200":
                     # Step 3: Fake CBT, correct target name
                     logger.debug("NO CBT allowed (200). Checking with FAKE CBT and correct target name")
@@ -124,6 +132,7 @@ def main(
                             strip_target_name=False,
                     )
                     code = to_status_code(result)
+                    check_status_code(code)
                     if code == "200":
                         logger.info("EPA (channel binding) is DISABLED")
                     else:
@@ -143,6 +152,7 @@ def main(
                     strip_target_name=True,
                 )
                 code = to_status_code(result)
+                check_status_code(code)
                 if code != "200":
                     logger.info("EPA (service binding) is REQUIRED")
                     raise typer.Exit(0)
@@ -159,6 +169,7 @@ def main(
                     strip_target_name=False,
                 )
                 code = to_status_code(result)
+                check_status_code(code)
                 if code == "200":
                     logger.info("EPA (service binding) is DISABLED")
                 else:
@@ -177,6 +188,7 @@ def main(
                         strip_target_name=True,
                 )
                 code = to_status_code(result)
+                check_status_code(code)
                 if code != "200":
                     logger.info("EPA (service binding) is REQUIRED")
                     raise typer.Exit(0)
@@ -191,6 +203,7 @@ def main(
                         strip_target_name=False,
                 )
                 code = to_status_code(result)
+                check_status_code(code)
                 if code == "200":
                     logger.info("EPA (service binding) is DISABLED")
                 else:

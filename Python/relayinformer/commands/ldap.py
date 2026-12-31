@@ -1,4 +1,5 @@
 import sys
+import re
 import typer
 import getpass
 import asyncio
@@ -40,12 +41,20 @@ def main(
         dc_ip       : str | None = typer.Option(None, '--dc-ip', help='Bootstrap DC IPv4 address used for LDAP/LDAPS connections and DNS discovery', rich_help_panel=DISCOVERY_TARGET_PANEL),
         dns         : str | None = typer.Option(None, '--dns', help='DNS nameserver to use for SRV lookups (optional, overrides --dc-ip for DNS queries)', rich_help_panel=DISCOVERY_TARGET_PANEL),
         user        : str        = typer.Option(DEFAULTUSER, '-u', '--user', help='Domain username value', rich_help_panel=AUTH_PANEL),
-        password    : str        = typer.Option(DEFAULTPASS, '-p', '--password', help='Domain password value', rich_help_panel=AUTH_PANEL),
+        password    : str | None = typer.Option(None, '-p', '--password', help='Domain password value', rich_help_panel=AUTH_PANEL),
         fqdn        : str | None = typer.Option(None, '-d', '--domain', help='Fully qualified domain name', rich_help_panel=AUTH_PANEL),
         nthash      : str | None = typer.Option(None, '-nh', '--nthash', help='NT hash of password', rich_help_panel=AUTH_PANEL),
         timeout     : int        = typer.Option(10, '--timeout', help='The timeout for MSLDAP client connection', rich_help_panel=RUNTIME_PANEL
         )
     ):
+
+    if password is not None and nthash is not None:
+        logger.warning("-nh/--nthash cannot be combined with -p/--password")
+        raise typer.Exit(1)
+
+    if nthash is not None and not re.fullmatch(r"[0-9a-fA-F]{32}", nthash):
+        logger.warning("-nh/--nthash must contain exactly 32 hexadecimal characters")
+        raise typer.Exit(1)
 
     if target is not None and (dc_ip is not None or dns is not None):
         logger.warning("--target cannot be combined with --dc-ip or --dns")
@@ -59,12 +68,12 @@ def main(
     #   the (unauthenticated) signing bypass probe on LDAP.
     check_signing = method == Method.BOTH and user != DEFAULTUSER
 
-    if check_signing:
-        if nthash is not None:
-            nthash = f"aad3b435b51404eeaad3b435b51404ee:{nthash}"
-        elif password == DEFAULTPASS:
+    if password is None:
+        if user != DEFAULTUSER and nthash is None:
             password = getpass.getpass(prompt="Password: ")
-    
+        else:
+            password = DEFAULTPASS
+
     if target is not None:
         dc_list = parse_targets(target)
         if fqdn is None:
@@ -84,7 +93,7 @@ def main(
 
     logger.info("Checking DCs for LDAP NTLM relay protections")
 
-    informer = LdapInformer(fqdn, user, password)
+    informer = LdapInformer(fqdn, user, password, nthash)
     if user == DEFAULTUSER:
         logger.debug(f"No credentials supplied - LDAPS channel binding checks will bind as placeholder {DEFAULTUSER}/{DEFAULTPASS} (the resulting error reveals the setting); the LDAP signing bypass probe uses an anonymous bind")
     else:
@@ -134,6 +143,8 @@ def main(
                         logger.error(f"\\[{dc}] Something went wrong...")
                         logger.debug("For troubleshooting:\nldapsChannelBindingAlwaysCheck - " +str(ldapsChannelBindingAlwaysCheck)+"\nldapsChannelBindingWhenSupportedCheck: "+str(ldapsChannelBindingWhenSupportedCheck))
                 else:
-                    logger.warning(f"{dc} cannot complete TLS handshake, cert likely not configured")
+                    logger.warning(f"{dc} cannot complete TLS handshake, target LDAPS service or it's respective cert not properly configured")
+            except typer.Exit:
+                raise
             except Exception as e:
                 logger.error(f"[{dc}] {str(e)}")

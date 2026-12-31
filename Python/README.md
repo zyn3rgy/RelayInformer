@@ -62,7 +62,7 @@ Determine the exact level of EPA enforcement for MSSQL services, regardless of e
 > Requires a valid domain user credential, and that user does not need access to the database.
 
 ```bash
-# Test with password
+# Test with password (the domain prefix is optional)
 uv run relayinformer mssql --target sql.domain.local --user domain/username --password mypass
 
 # Specify custom port

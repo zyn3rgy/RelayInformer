@@ -94,7 +94,7 @@ def main(
         ctx: typer.Context,
         
         target:     str = typer.Option(..., "--target", "-t", help=TARGET_HELP),
-        user:       str = typer.Option(..., "--user", "-u", help="Username in format [domain/]username"),
+        user:       str = typer.Option(..., "--user", "-u", help="Username or domain/username"),
         password:   str = typer.Option(None,"--password", "-p", help="Password for authentication"),
         hashes:     str = typer.Option(None, "--hashes", help="NTLM hashes in format LMHASH:NTHASH"),
         port:       int = typer.Option(1433, "--port", help="Target MSSQL port"),
