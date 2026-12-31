@@ -161,7 +161,7 @@ def main(
                         logger.error(f"\\[{dc}] Something went wrong...")
                         logger.debug("For troubleshooting:\nldapsChannelBindingAlwaysCheck - " +str(ldapsChannelBindingAlwaysCheck)+"\nldapsChannelBindingWhenSupportedCheck: "+str(ldapsChannelBindingWhenSupportedCheck))
                 else:
-                    logger.warning(f"{dc} cannot complete TLS handshake, cert likely not configured")
+                    logger.warning(f"{dc} cannot complete TLS handshake, target LDAPS service or it's respective cert not properly configured")
             except typer.Exit:
                 raise
             except Exception as e:

@@ -187,7 +187,8 @@ class LdapInformer:
                 if isinstance(e, (TimeoutError, socket.timeout)) or "handshake operation timed out" in str(e):
                     return False
                 else:
-                    raise
+                    logger.error("Unexpected error during LDAPS handshake: " + str(e))
+                    return False
         finally:
             ssl_sock.close()
 
