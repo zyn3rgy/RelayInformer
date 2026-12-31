@@ -1,4 +1,5 @@
 import sys
+import re
 import typer
 import getpass
 import asyncio
@@ -67,15 +68,19 @@ def main(
         dc_ip       : str | None = typer.Option(None, '--dc-ip', help='Bootstrap DC IPv4 address used for LDAP/LDAPS connections and DNS discovery', rich_help_panel=DISCOVERY_TARGET_PANEL),
         dns         : str | None = typer.Option(None, '--dns', help='DNS nameserver to use for SRV lookups (optional, overrides --dc-ip for DNS queries)', rich_help_panel=DISCOVERY_TARGET_PANEL),
         user        : str        = typer.Option(DEFAULTUSER, '-u', '--user', help='Domain username value', rich_help_panel=AUTH_PANEL),
-        password    : str        = typer.Option(DEFAULTPASS, '-p', '--password', help='Domain password value', rich_help_panel=AUTH_PANEL),
+        password    : str | None = typer.Option(None, '-p', '--password', help='Domain password value', rich_help_panel=AUTH_PANEL),
         fqdn        : str | None = typer.Option(None, '-d', '--domain', help='Fully qualified domain name', rich_help_panel=AUTH_PANEL),
         nthash      : str | None = typer.Option(None, '-nh', '--nthash', help='NT hash of password', rich_help_panel=AUTH_PANEL),
         timeout     : int        = typer.Option(10, '--timeout', help='The timeout for MSLDAP client connection', rich_help_panel=RUNTIME_PANEL
         )
     ):
 
-    if password != DEFAULTPASS and nthash is not None:
+    if password is not None and nthash is not None:
         logger.warning("-nh/--nthash cannot be combined with -p/--password")
+        raise typer.Exit(1)
+
+    if nthash is not None and not re.fullmatch(r"[0-9a-fA-F]{32}", nthash):
+        logger.warning("-nh/--nthash must contain exactly 32 hexadecimal characters")
         raise typer.Exit(1)
 
     if target is not None and (dc_ip is not None or dns is not None):
@@ -90,8 +95,11 @@ def main(
     #   the (unauthenticated) signing bypass probe on LDAP.
     check_signing = method == Method.BOTH and user != DEFAULTUSER
 
-    if user != DEFAULTUSER and nthash is None and password == DEFAULTPASS:
-        password = getpass.getpass(prompt="Password: ")
+    if password is None:
+        if user != DEFAULTUSER and nthash is None:
+            password = getpass.getpass(prompt="Password: ")
+        else:
+            password = DEFAULTPASS
 
     if target is not None:
         dc_list = _targets_from_target_option(target)
